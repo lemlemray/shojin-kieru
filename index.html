@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>消尽 ― きえる石</title>
+<style>
+  :root{ --paper:#f6f2e9; --ink:#2b2620; --accent:#6b4f2a; --line:#d8cfbc;
+         --p0:#b03a2e; --p1:#24567e; --gold:#c9a227; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; background:var(--paper); color:var(--ink);
+        font-family:"Hiragino Mincho ProN","Yu Mincho","MS Mincho",serif; }
+  main{ max-width:520px; margin:0 auto; padding:22px 16px 44px; }
+  h1{ font-size:25px; letter-spacing:.08em; margin:6px 0 2px; }
+  .sub{ color:#6d6353; font-size:14px; line-height:1.85; margin:6px 0 14px; }
+  .panel{ background:#fffdf8; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
+  button{ font-size:17px; padding:12px 16px; border-radius:8px; border:1px solid var(--accent);
+          background:var(--accent); color:#fff; cursor:pointer; font-family:inherit; min-height:52px; }
+  button.ghost{ background:transparent; color:var(--accent); }
+  button:disabled{ opacity:.45; cursor:default; }
+  input.code{ font-size:22px; letter-spacing:.3em; text-transform:uppercase; width:9em;
+              padding:10px; border:1px solid var(--line); border-radius:8px; text-align:center; font-family:inherit; }
+  .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  .big{ font-size:20px; }
+  #board{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:10px 0; }
+  .cell{ position:relative; aspect-ratio:1; background:#fffdf8; border:1px solid var(--line); border-radius:8px;
+         display:flex; align-items:center; justify-content:center; font-size:34px; padding:0; min-height:0; color:var(--ink); }
+  button.cell{ background:#fffdf8; cursor:pointer; }
+  button.cell:hover{ background:#fdf6d8; }
+  .cell.p0{ color:var(--p0); border-color:var(--p0); border-width:2px; }
+  .cell.p1{ color:var(--p1); border-color:var(--p1); border-width:2px; }
+  .scorebar{ display:flex; gap:10px; margin:8px 0; }
+  .score{ flex:1; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:#fffdf8; font-size:15px; }
+  .score b{ font-size:24px; }
+  .score.turn{ outline:3px solid var(--gold); }
+  .score .dot0{ color:var(--p0); } .score .dot1{ color:var(--p1); }
+  #status{ font-size:18px; min-height:1.6em; margin:8px 0; line-height:1.6; }
+  :focus-visible{ outline:4px solid #005fcc; outline-offset:2px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>消尽 ― きえる石</h1>
+  <p class="sub">4×4の盤に、二人で交互に自分の石を1つずつ置きます。<br>
+  置いた石の<b>上下左右に相手の石があれば、その相手の石は消えて、消えた数がそのまま点</b>になります。<br>
+  自分の石は消えません。一人12回ずつ置いたら終わりです。残すことではなく、使い切って消すことが点になる盤です。</p>
+
+  <div class="panel" id="lobby">
+    <p class="big">遠隔で遊ぶ（スマホ2台）</p>
+    <div class="row">
+      <button id="createBtn">部屋を作る（先手）</button>
+    </div>
+    <div class="row" style="margin-top:14px;">
+      <input class="code" id="roomInput" maxlength="4" placeholder="4文字" aria-label="部屋コード">
+      <button id="joinBtn" class="ghost">部屋に入る（後手）</button>
+    </div>
+    <p class="sub" id="netStatus">接続は部屋を作る／入るときに始まります。</p>
+    <hr style="border:none;border-top:1px solid var(--line); margin:14px 0;">
+    <p class="big">1人で練習する</p>
+    <div class="row">
+      <button id="soloBtn" class="ghost">1人で練習（あなたが先手）</button>
+    </div>
+  </div>
+
+  <div class="panel" id="game" style="display:none;">
+    <div class="scorebar">
+      <div class="score" id="score0"><span class="dot0">●</span> <span id="name0">先手</span><br><b id="pts0">0</b> 点（消した数）</div>
+      <div class="score" id="score1"><span class="dot1">●</span> <span id="name1">後手</span><br><b id="pts1">0</b> 点（消した数）</div>
+    </div>
+    <p class="sub" id="remain" style="margin:4px 0;"></p>
+    <div id="board" role="grid" aria-label="4かける4の盤"></div>
+    <p id="status" aria-live="polite"></p>
+    <div class="row">
+      <button id="rematchBtn" class="ghost" style="display:none;">先攻・後攻を交代してもう一度</button>
+      <button id="quitBtn" class="ghost">やめる</button>
+    </div>
+  </div>
+  <p class="sub">遊び方（一文）：相手の石に上下左右で隣り合う空きマスに自分の石を置いて相手の石を消し、一人12回ずつ置き終わったとき消した数が多い方が勝ちです。</p>
+</main>
+
+<script id="core">
+"use strict";
+/* Pure game logic (no DOM). Board is 16 cells, idx = y*4+x. Cell: null or owner 0/1.
+   Core rule (shojin / exhaustion): when you place your stone, every opponent stone
+   orthogonally adjacent to it disappears, and each disappearance is 1 point.
+   Each player places exactly MOVES_EACH times; then the game ends. */
+var ShojinCore = (function(){
+  var SIZE = 4, N = 16, MOVES_EACH = 12, TOTAL = MOVES_EACH * 2;
+  function xy(idx){ return { x: idx % SIZE, y: Math.floor(idx / SIZE) }; }
+  function idxAt(x, y){ if(x < 0 || y < 0 || x >= SIZE || y >= SIZE) return -1; return y * SIZE + x; }
+  function emptyBoard(){ var b = []; for(var i = 0; i < N; i++) b.push(null); return b; }
+  function neighbors(idx){
+    var p = xy(idx), out = [];
+    var cand = [idxAt(p.x+1,p.y), idxAt(p.x-1,p.y), idxAt(p.x,p.y+1), idxAt(p.x,p.y-1)];
+    for(var i = 0; i < cand.length; i++) if(cand[i] >= 0) out.push(cand[i]);
+    return out;
+  }
+  function pointsFor(board, idx, owner){
+    if(idx < 0 || idx >= N || board[idx] !== null) return -1;
+    var nb = neighbors(idx), pts = 0;
+    for(var i = 0; i < nb.length; i++) if(board[nb[i]] === 1 - owner) pts++;
+    return pts;
+  }
+  function place(board, idx, owner){
+    var pts = pointsFor(board, idx, owner);
+    if(pts < 0) return null;
+    var nb2 = board.slice(); nb2[idx] = owner;
+    var ns = neighbors(idx);
+    for(var i = 0; i < ns.length; i++) if(nb2[ns[i]] === 1 - owner) nb2[ns[i]] = null;
+    return { board: nb2, points: pts };
+  }
+  function isOver(moveCount){ return moveCount >= TOTAL; }
+  function winner(scores){
+    if(scores[0] > scores[1]) return 0;
+    if(scores[1] > scores[0]) return 1;
+    return -1;
+  }
+  function bestMove(board, owner, rand){
+    var best = [], bestVal = -1e9;
+    for(var i = 0; i < N; i++){
+      if(board[i] !== null) continue;
+      var r = place(board, i, owner); if(!r) continue;
+      var oppBest = 0;
+      for(var j = 0; j < N; j++){
+        if(r.board[j] !== null) continue;
+        var p2 = pointsFor(r.board, j, 1 - owner);
+        if(p2 > oppBest) oppBest = p2;
+      }
+      var val = r.points * 10 - oppBest;
+      if(val > bestVal){ bestVal = val; best = [{ idx: i, points: r.points }]; }
+      else if(val === bestVal){ best.push({ idx: i, points: r.points }); }
+    }
+    if(!best.length) return null;
+    if(rand() < 0.12){
+      var all = [];
+      for(var a = 0; a < N; a++) if(board[a] === null) all.push({ idx: a, points: pointsFor(board, a, owner) });
+      return all[Math.floor(rand() * all.length)];
+    }
+    return best[Math.floor(rand() * best.length)];
+  }
+  return { SIZE: SIZE, N: N, MOVES_EACH: MOVES_EACH, TOTAL: TOTAL, xy: xy, idxAt: idxAt,
+           emptyBoard: emptyBoard, neighbors: neighbors, pointsFor: pointsFor, place: place,
+           isOver: isOver, winner: winner, bestMove: bestMove };
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5/dist/mqtt.min.js"></script>
+<script>
+"use strict";
+var $ = function(id){ return document.getElementById(id); };
+var C = ShojinCore;
+var state = null;
+var clients = [], seenIds = {}, roomCode = "", isHost = false, started = false, joinTimer = null;
+var myPid = Math.random().toString(36).slice(2) + "p";
+var pendingRematch = false;
+
+function newGame(mode, myPlayer, firstPlayer){
+  return { mode: mode, myPlayer: myPlayer, board: C.emptyBoard(),
+           turnPlayer: firstPlayer, firstPlayer: firstPlayer,
+           scores: [0, 0], moveCount: 0, over: false };
+}
+function isMyTurn(){ return state && !state.over && state.turnPlayer === state.myPlayer; }
+function playerLabel(p){
+  if(state.mode === "solo") return p === 0 ? "あなた" : "コンピュータ";
+  return p === state.myPlayer ? "あなた（" + (p === 0 ? "先手" : "後手") + "）" : "相手（" + (p === 0 ? "先手" : "後手") + "）";
+}
+function render(){
+  var boardEl = $("board"); boardEl.innerHTML = "";
+  for(var i = 0; i < C.N; i++){
+    (function(idx){
+      var c = state.board[idx];
+      var cell = document.createElement(c === null ? "button" : "div");
+      cell.className = "cell" + (c === null ? "" : (" p" + c));
+      if(c === null){
+        cell.type = "button"; cell.textContent = "・";
+        cell.setAttribute("aria-label", "空きマス " + (idx + 1));
+        cell.addEventListener("click", function(){
+          if(!isMyTurn()){ setStatus("相手の番です。待ってください。"); return; }
+          submitMove(idx);
+        });
+      } else {
+        cell.textContent = "●";
+        cell.setAttribute("aria-label", (c === 0 ? "先手" : "後手") + "の石");
+      }
+      boardEl.appendChild(cell);
+    })(i);
+  }
+  $("pts0").textContent = state.scores[0]; $("pts1").textContent = state.scores[1];
+  $("name0").textContent = playerLabel(0); $("name1").textContent = playerLabel(1);
+  $("score0").className = "score" + (!state.over && state.turnPlayer === 0 ? " turn" : "");
+  $("score1").className = "score" + (!state.over && state.turnPlayer === 1 ? " turn" : "");
+  var played0 = Math.ceil(state.moveCount / 2), played1 = Math.floor(state.moveCount / 2);
+  if(state.firstPlayer === 1){ var t = played0; played0 = played1; played1 = t; }
+  $("remain").textContent = "残りの手数：先手 " + (C.MOVES_EACH - played0) + " 回 ／ 後手 " + (C.MOVES_EACH - played1) + " 回";
+}
+function setStatus(t){ $("status").textContent = t; }
+function startGame(mode, myPlayer, firstPlayer){
+  state = newGame(mode, myPlayer, firstPlayer); pendingRematch = false;
+  $("lobby").style.display = "none"; $("game").style.display = "block";
+  $("rematchBtn").style.display = "none";
+  render();
+  if(mode === "solo" && firstPlayer !== 0){ setStatus("コンピュータが先手です。"); setTimeout(aiTurn, 500); }
+  else if(isMyTurn()) setStatus("あなたの番です。空きマスを押して石を置いてください。");
+  else setStatus("相手の番です。待ってください。");
+}
+function finishGame(){
+  state.over = true; render();
+  var w = C.winner(state.scores);
+  var text;
+  if(w < 0) text = "24手が終わりました。引き分けです（" + state.scores[0] + " 対 " + state.scores[1] + "）。盤に残った石は点になりません。消した数だけが残ります。";
+  else if(state.mode === "solo") text = "24手が終わりました。" + (w === 0 ? "あなたの勝ちです" : "コンピュータの勝ちです") + "（" + state.scores[0] + " 対 " + state.scores[1] + "）。";
+  else text = "24手が終わりました。" + (w === state.myPlayer ? "あなたの勝ちです" : "相手の勝ちです") + "（" + state.scores[0] + " 対 " + state.scores[1] + "）。";
+  setStatus(text);
+  $("rematchBtn").style.display = "inline-block";
+  if(state.mode === "solo") $("rematchBtn").textContent = "もう一度（先攻・後攻を交代）";
+}
+function applyMove(idx, owner){
+  var r = C.place(state.board, idx, owner);
+  if(!r) return false;
+  state.board = r.board;
+  state.scores[owner] += r.points;
+  state.moveCount++;
+  state.turnPlayer = 1 - state.turnPlayer;
+  render();
+  if(r.points > 0) setStatus((state.mode === "solo" ? (owner === 0 ? "あなた" : "コンピュータ") : (owner === state.myPlayer ? "あなた" : "相手")) + "の石で相手の石が " + r.points + " 個消えました。" + r.points + "点です。");
+  if(C.isOver(state.moveCount)){ finishGame(); return true; }
+  return true;
+}
+function submitMove(idx){
+  if(!state || !isMyTurn()) return;
+  var turn = state.moveCount, owner = state.myPlayer;
+  if(state.mode === "net") sendMsg({ k: "move", turn: turn, idx: idx });
+  applyMove(idx, owner);
+  if(state.over) return;
+  if(state.mode === "solo"){ if(state.scores[1] >= 0) setStatus(($("status").textContent ? $("status").textContent + " " : "") + "コンピュータの番です。"); setTimeout(aiTurn, 650); }
+  else setStatus(($("status").textContent ? $("status").textContent + " " : "") + "相手の番です。待ってください。");
+}
+function aiTurn(){
+  if(!state || state.over || state.mode !== "solo") return;
+  var mv = C.bestMove(state.board, 1, Math.random);
+  if(!mv){ finishGame(); return; }
+  applyMove(mv.idx, 1);
+  if(!state.over) setStatus(($("status").textContent ? $("status").textContent + " " : "") + "あなたの番です。空きマスを押してください。");
+}
+function topic(){ return "shimazu/shojin-kieru/v1/" + roomCode; }
+function sendMsg(obj){
+  obj.id = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  obj.from = myPid;
+  var payload = JSON.stringify(obj);
+  clients.forEach(function(c){ try{ c.publish(topic(), payload); }catch(e){} });
+}
+function connectNet(onReady){
+  var urls = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt",
+              "wss://mqtt.eclipseprojects.io:443/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+  var ready = false;
+  urls.forEach(function(url){
+    try{
+      var c = mqtt.connect(url, { clientId: "shojin-" + Math.random().toString(36).slice(2, 10), reconnectPeriod: 3000 });
+      c.on("connect", function(){ c.subscribe(topic()); if(!ready){ ready = true; onReady(); } });
+      c.on("message", function(t, payload){ onNetMessage(payload.toString()); });
+      c.on("error", function(){});
+      clients.push(c);
+    }catch(e){}
+  });
+}
+function onNetMessage(text){
+  var msg; try{ msg = JSON.parse(text); }catch(e){ return; }
+  if(!msg || !msg.id || msg.from === myPid || seenIds[msg.id]) return; seenIds[msg.id] = 1;
+  if(msg.k === "join" && isHost){
+    sendMsg({ k: "start" });
+    if(!started){ started = true; startGame("net", 0, 0); }
+  } else if(msg.k === "start" && !isHost && !started){
+    started = true; if(joinTimer) clearInterval(joinTimer);
+    startGame("net", 1, 0);
+  } else if(msg.k === "move" && state && state.mode === "net" && !state.over){
+    if(msg.turn === state.moveCount){ applyMove(msg.idx, 1 - state.myPlayer); if(!state.over) setStatus("あなたの番です。空きマスを押してください。"); }
+  } else if(msg.k === "rematch"){
+    $("rematchBtn").style.display = "inline-block"; $("rematchBtn").textContent = "交代してもう一度（相手から提案）";
+    pendingRematch = true;
+  } else if(msg.k === "rematch-go" && state){
+    var nf = 1 - state.firstPlayer, mp = state.myPlayer;
+    startGame("net", mp, nf);
+  }
+}
+function makeRoomCode(){
+  var s = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", out = "";
+  for(var i = 0; i < 4; i++) out += s[Math.floor(Math.random() * s.length)];
+  return out;
+}
+function createRoom(){
+  roomCode = makeRoomCode(); isHost = true; started = false; state = null;
+  $("netStatus").textContent = "部屋 " + roomCode + " を作りました。相手にこの4文字を伝えてください。相手が入ると始まります。";
+  connectNet(function(){ $("netStatus").textContent = "部屋 " + roomCode + " で待っています。相手が入ると始まります。"; });
+}
+function joinRoom(){
+  var code = $("roomInput").value.trim().toUpperCase();
+  if(code.length !== 4){ $("netStatus").textContent = "4文字の部屋コードを入れてください。"; return; }
+  roomCode = code; isHost = false; started = false; state = null;
+  $("netStatus").textContent = "部屋 " + roomCode + " に接続しています…";
+  connectNet(function(){
+    sendMsg({ k: "join" });
+    $("netStatus").textContent = "入室を送りました。始まるまでお待ちください。";
+    if(joinTimer) clearInterval(joinTimer);
+    joinTimer = setInterval(function(){ if(!started) sendMsg({ k: "join" }); else clearInterval(joinTimer); }, 2500);
+  });
+}
+$("createBtn").addEventListener("click", createRoom);
+$("joinBtn").addEventListener("click", joinRoom);
+$("soloBtn").addEventListener("click", function(){ startGame("solo", 0, 0); });
+$("rematchBtn").addEventListener("click", function(){
+  if(state.mode === "solo"){
+    var nf = 1 - state.firstPlayer;
+    startGame("solo", 0, nf);
+    return;
+  }
+  if(pendingRematch){ sendMsg({ k: "rematch-go" });
+    var nf2 = 1 - state.firstPlayer, mp2 = state.myPlayer;
+    startGame("net", mp2, nf2);
+  }
+  else { sendMsg({ k: "rematch" }); this.textContent = "提案しました。相手の返事を待っています"; }
+});
+$("quitBtn").addEventListener("click", function(){ location.reload(); });
+</script>
+</body>
+</html>
