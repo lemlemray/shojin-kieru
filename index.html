@@ -5,87 +5,208 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>消尽 ― きえる石</title>
 <style>
-  :root{ --paper:#f6f2e9; --ink:#2b2620; --accent:#6b4f2a; --line:#d8cfbc;
-         --p0:#b03a2e; --p1:#24567e; --gold:#c9a227; }
+  :root{
+    --bg0:#0a0d1a; --bg1:#181d36; --panel:#1d2340; --panel2:#151a30;
+    --line:#39406b; --ink:#eef0f8; --mut:#9aa3c4;
+    --gold:#d4af37; --gold2:#f5dc8a;
+    --p0:#e2483d; --p0d:#8f1f16; --p1:#3f6fe0; --p1d:#1c3576;
+  }
   *{ box-sizing:border-box; }
-  body{ margin:0; background:var(--paper); color:var(--ink);
-        font-family:"Hiragino Mincho ProN","Yu Mincho","MS Mincho",serif; }
-  main{ max-width:520px; margin:0 auto; padding:22px 16px 44px; }
-  h1{ font-size:25px; letter-spacing:.08em; margin:6px 0 2px; }
-  .sub{ color:#6d6353; font-size:14px; line-height:1.85; margin:6px 0 14px; }
-  .panel{ background:#fffdf8; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:14px; }
-  button{ font-size:17px; padding:12px 16px; border-radius:8px; border:1px solid var(--accent);
-          background:var(--accent); color:#fff; cursor:pointer; font-family:inherit; min-height:52px; }
-  button.ghost{ background:transparent; color:var(--accent); }
+  body{
+    margin:0; color:var(--ink);
+    background:
+      radial-gradient(120% 60% at 50% -10%, #2a3160 0%, rgba(42,49,96,0) 60%),
+      linear-gradient(180deg, var(--bg1) 0%, var(--bg0) 100%);
+    min-height:100vh;
+    font-family:"Hiragino Mincho ProN","Yu Mincho","MS Mincho",serif;
+  }
+  main{ max-width:520px; margin:0 auto; padding:20px 14px 48px; }
+  .headrow{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  h1{ font-size:27px; letter-spacing:.1em; margin:4px 0 2px; color:var(--gold2);
+      text-shadow:0 2px 10px rgba(212,175,55,.35); }
+  .sub{ color:var(--mut); font-size:14px; line-height:1.9; margin:6px 0 14px; }
+  .sub b{ color:var(--ink); }
+  .panel{
+    background:linear-gradient(180deg, var(--panel) 0%, var(--panel2) 100%);
+    border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px;
+    box-shadow:0 10px 28px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  button{
+    font-size:16px; padding:12px 16px; border-radius:10px; min-height:52px;
+    border:1px solid var(--line); cursor:pointer; font-family:inherit;
+    background:linear-gradient(180deg,#2c3557,#222a47); color:var(--ink);
+    box-shadow:0 4px 10px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  button:active{ transform:translateY(1px); }
+  button.gold{
+    background:linear-gradient(180deg,#f0d47a,#c49b27); color:#2a2005; border-color:#8a6d15;
+    font-weight:700;
+  }
+  button.ghost{ background:transparent; box-shadow:none; color:var(--gold2); border-color:var(--gold); }
+  button.small{ min-height:44px; padding:8px 12px; font-size:14px; }
   button:disabled{ opacity:.45; cursor:default; }
-  input.code{ font-size:22px; letter-spacing:.3em; text-transform:uppercase; width:9em;
-              padding:10px; border:1px solid var(--line); border-radius:8px; text-align:center; font-family:inherit; }
+  input.code{
+    font-size:22px; letter-spacing:.3em; text-transform:uppercase; width:9em;
+    padding:10px; border:1px solid var(--line); border-radius:10px; text-align:center;
+    font-family:inherit; background:#10142a; color:var(--ink);
+  }
   .row{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
-  .big{ font-size:20px; }
-  #board{ display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:10px 0; }
-  .cell{ position:relative; aspect-ratio:1; background:#fffdf8; border:1px solid var(--line); border-radius:8px;
-         display:flex; align-items:center; justify-content:center; font-size:34px; padding:0; min-height:0; color:var(--ink); }
-  button.cell{ background:#fffdf8; cursor:pointer; }
-  button.cell:hover{ background:#fdf6d8; }
-  .cell.p0{ color:var(--p0); border-color:var(--p0); border-width:2px; }
-  .cell.p1{ color:var(--p1); border-color:var(--p1); border-width:2px; }
-  .scorebar{ display:flex; gap:10px; margin:8px 0; }
-  .score{ flex:1; border:1px solid var(--line); border-radius:8px; padding:8px 12px; background:#fffdf8; font-size:15px; }
-  .score b{ font-size:24px; }
-  .score.turn{ outline:3px solid var(--gold); }
-  .score .dot0{ color:var(--p0); } .score .dot1{ color:var(--p1); }
-  #status{ font-size:18px; min-height:1.6em; margin:8px 0; line-height:1.6; }
-  :focus-visible{ outline:4px solid #005fcc; outline-offset:2px; }
+  .big{ font-size:19px; margin:4px 0 10px; color:var(--gold2); }
+  hr.sep{ border:none; border-top:1px solid var(--line); margin:16px 0; }
+
+  .scorebar{ display:flex; gap:10px; margin:4px 0 8px; }
+  .score{
+    flex:1; border:1px solid var(--line); border-radius:12px; padding:10px 12px;
+    background:linear-gradient(180deg,#232a4c,#171d36); font-size:14px; color:var(--mut);
+    transition:box-shadow .3s;
+  }
+  .score b{ font-size:27px; color:var(--ink); font-family:"Hiragino Sans","Yu Gothic",sans-serif; }
+  .score.turn{ box-shadow:0 0 0 2px var(--gold), 0 0 18px rgba(212,175,55,.45); color:var(--ink); }
+  .dot{ display:inline-block; width:14px; height:14px; border-radius:50%; vertical-align:-2px; margin-right:5px;
+        box-shadow:inset 0 -3px 5px rgba(0,0,0,.4), inset 0 3px 4px rgba(255,255,255,.4), 0 2px 4px rgba(0,0,0,.4); }
+  .dot0{ background:radial-gradient(circle at 35% 30%, #ff9a8a, var(--p0) 55%, var(--p0d)); }
+  .dot1{ background:radial-gradient(circle at 35% 30%, #a9c4ff, var(--p1) 55%, var(--p1d)); }
+  #remain{ color:var(--mut); font-size:14px; margin:2px 0 8px; }
+  #turnLabel{ font-size:17px; margin:2px 0 6px; min-height:1.4em; }
+
+  #boardWrap{ position:relative; border-radius:14px; }
+  #boardWrap.shake{ animation:shake .35s linear; }
+  @keyframes shake{
+    0%,100%{ transform:translate(0,0); } 25%{ transform:translate(3px,-2px); }
+    50%{ transform:translate(-3px,2px); } 75%{ transform:translate(2px,1px); }
+  }
+  #board{
+    display:grid; grid-template-columns:repeat(6,1fr); gap:5px;
+    background:linear-gradient(180deg,#272e52,#131830);
+    padding:8px; border-radius:14px; border:1px solid var(--line);
+    box-shadow:0 12px 30px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.07);
+    touch-action:manipulation;
+  }
+  .cell{
+    position:relative; aspect-ratio:1; border-radius:9px; padding:0;
+    background:radial-gradient(circle at 50% 38%, #2c3360, #1a1f3d 78%);
+    border:1px solid rgba(255,255,255,.05);
+    box-shadow:inset 0 3px 7px rgba(0,0,0,.6), inset 0 -1px 0 rgba(255,255,255,.05);
+    cursor:pointer; min-height:0;
+  }
+  .cell.empty:hover{ background:radial-gradient(circle at 50% 38%, #39406f, #20264a 78%); }
+  .cell.sel{ outline:3px solid var(--gold); outline-offset:-1px;
+             background:radial-gradient(circle at 50% 38%, #4a4472, #262a4e 78%); }
+  .stone{
+    position:absolute; inset:8%; border-radius:50%; pointer-events:none;
+    box-shadow:0 5px 9px rgba(0,0,0,.55), inset 0 -7px 11px rgba(0,0,0,.38), inset 0 7px 9px rgba(255,255,255,.35);
+  }
+  .stone.p0{ background:radial-gradient(circle at 35% 28%, #ffb0a2, var(--p0) 48%, var(--p0d)); }
+  .stone.p1{ background:radial-gradient(circle at 35% 28%, #bcd2ff, var(--p1) 48%, var(--p1d)); }
+  .stone.pop{ animation:pop .3s ease-out; }
+  @keyframes pop{ 0%{ transform:scale(.25); } 60%{ transform:scale(1.18); } 100%{ transform:scale(1); } }
+  .stone.will{ animation:willpulse .65s ease-in-out infinite; z-index:2; }
+  @keyframes willpulse{
+    0%,100%{ filter:brightness(1); }
+    50%{ filter:brightness(2.1); box-shadow:0 0 20px 6px rgba(245,220,138,.85), 0 5px 9px rgba(0,0,0,.55); }
+  }
+  .stone.dying{ animation:dying .42s ease-in forwards; z-index:3; }
+  @keyframes dying{
+    0%{ transform:scale(1); filter:brightness(1); }
+    40%{ transform:scale(1.28); filter:brightness(2.4); }
+    100%{ transform:scale(.15); opacity:0; filter:brightness(3.2); }
+  }
+  #fx{ position:absolute; inset:0; pointer-events:none; z-index:4; }
+  #banner{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    pointer-events:none; opacity:0; z-index:5; text-align:center;
+  }
+  #banner.show{ animation:bannerpop 1.05s ease-out forwards; }
+  #banner .btxt{
+    font-size:46px; font-weight:700; letter-spacing:.06em; color:var(--gold2);
+    text-shadow:0 0 26px rgba(212,175,55,.9), 0 3px 0 #6b5310, 0 6px 18px rgba(0,0,0,.6);
+    font-family:"Hiragino Sans","Yu Gothic",sans-serif;
+  }
+  #banner .bsub{ font-size:19px; color:#fff; text-shadow:0 2px 8px rgba(0,0,0,.8); margin-top:2px;
+                 font-family:"Hiragino Sans","Yu Gothic",sans-serif; }
+  @keyframes bannerpop{
+    0%{ opacity:0; transform:scale(.5); } 22%{ opacity:1; transform:scale(1.14); }
+    42%{ transform:scale(1); } 78%{ opacity:1; } 100%{ opacity:0; transform:scale(1.06); }
+  }
+  #previewBar{
+    display:none; margin-top:10px; padding:10px 12px; border-radius:10px;
+    border:1px solid var(--gold); background:rgba(212,175,55,.1); font-size:15px; line-height:1.6;
+  }
+  #status{ font-size:16px; min-height:1.6em; margin:10px 0 4px; line-height:1.7; }
+  :focus-visible{ outline:4px solid #7ab3ff; outline-offset:2px; }
 </style>
 </head>
 <body>
 <main>
-  <h1>消尽 ― きえる石</h1>
-  <p class="sub">4×4の盤に、二人で交互に自分の石を1つずつ置きます。<br>
-  置いた石の<b>上下左右に相手の石があれば、その相手の石は消えて、消えた数がそのまま点</b>になります。<br>
-  自分の石は消えません。一人12回ずつ置いたら終わりです。残すことではなく、使い切って消すことが点になる盤です。</p>
+  <div class="headrow">
+    <div>
+      <h1>消尽 ― きえる石</h1>
+      <p class="sub" style="margin-bottom:0;">残すことではなく、使い切って消すことが点になる盤です。</p>
+    </div>
+    <button id="soundBtn" class="small ghost" aria-pressed="false">音：入</button>
+  </div>
+  <p class="sub">6×6の盤に、二人で交互に自分の石を1つずつ置きます。
+  置いた石の<b>上下左右にある相手の石は消え、消えた数が点</b>になります。
+  石が消えた場所は「通り道」になり、<b>相手の石が、自分の石と通り道に合わせて2つ以上くっつくと、続けて消えます（連鎖）</b>。
+  連鎖が進むほど、消えた石1個の点が高くなります（1連鎖め×1、2連鎖め×2、3連鎖め×3…）。
+  一人18回ずつ置いたら終わりです。盤に残った石は点になりません。</p>
 
   <div class="panel" id="lobby">
     <p class="big">遠隔で遊ぶ（スマホ2台）</p>
     <div class="row">
-      <button id="createBtn">部屋を作る（先手）</button>
+      <button id="createBtn" class="gold">部屋を作る（先手）</button>
     </div>
     <div class="row" style="margin-top:14px;">
       <input class="code" id="roomInput" maxlength="4" placeholder="4文字" aria-label="部屋コード">
-      <button id="joinBtn" class="ghost">部屋に入る（後手）</button>
+      <button id="joinBtn">部屋に入る（後手）</button>
     </div>
     <p class="sub" id="netStatus">接続は部屋を作る／入るときに始まります。</p>
-    <hr style="border:none;border-top:1px solid var(--line); margin:14px 0;">
+    <hr class="sep">
     <p class="big">1人で練習する</p>
     <div class="row">
-      <button id="soloBtn" class="ghost">1人で練習（あなたが先手）</button>
+      <button id="soloBtn">1人で練習（あなたが先手）</button>
     </div>
   </div>
 
   <div class="panel" id="game" style="display:none;">
     <div class="scorebar">
-      <div class="score" id="score0"><span class="dot0">●</span> <span id="name0">先手</span><br><b id="pts0">0</b> 点（消した数）</div>
-      <div class="score" id="score1"><span class="dot1">●</span> <span id="name1">後手</span><br><b id="pts1">0</b> 点（消した数）</div>
+      <div class="score" id="score0"><span class="dot dot0"></span><span id="name0">先手</span><br><b id="pts0">0</b> 点</div>
+      <div class="score" id="score1"><span class="dot dot1"></span><span id="name1">後手</span><br><b id="pts1">0</b> 点</div>
     </div>
-    <p class="sub" id="remain" style="margin:4px 0;"></p>
-    <div id="board" role="grid" aria-label="4かける4の盤"></div>
+    <p id="turnLabel"></p>
+    <p id="remain"></p>
+    <div id="boardWrap">
+      <div id="board" role="grid" aria-label="6かける6の盤"></div>
+      <canvas id="fx"></canvas>
+      <div id="banner"><div><div class="btxt" id="bannerTxt"></div><div class="bsub" id="bannerSub"></div></div></div>
+    </div>
+    <div id="previewBar">
+      <span id="previewText"></span>
+      <div class="row" style="margin-top:8px;">
+        <button id="placeBtn" class="gold small">ここに置く</button>
+        <button id="cancelPreviewBtn" class="small">やめる</button>
+      </div>
+    </div>
     <p id="status" aria-live="polite"></p>
     <div class="row">
       <button id="rematchBtn" class="ghost" style="display:none;">先攻・後攻を交代してもう一度</button>
       <button id="quitBtn" class="ghost">やめる</button>
     </div>
   </div>
-  <p class="sub">遊び方（一文）：相手の石に上下左右で隣り合う空きマスに自分の石を置いて相手の石を消し、一人12回ずつ置き終わったとき消した数が多い方が勝ちです。</p>
+  <p class="sub">遊び方：置きたいマスを押すと、消える石が光って予告されます。もう一度同じマスを押す（または「ここに置く」）と置きます。相手の石に隣り合う場所へ置いて石を消し、連鎖をねらって、一人18回ずつ置き終わったとき消した点の多い方が勝ちです。</p>
 </main>
 
 <script id="core">
 "use strict";
-/* Pure game logic (no DOM). Board is 16 cells, idx = y*4+x. Cell: null or owner 0/1.
+/* Pure game logic (no DOM). Board is 36 cells, idx = y*6+x. Cell: null or owner 0/1.
    Core rule (shojin / exhaustion): when you place your stone, every opponent stone
-   orthogonally adjacent to it disappears, and each disappearance is 1 point.
-   Each player places exactly MOVES_EACH times; then the game ends. */
+   orthogonally adjacent to it disappears (wave 1, x1 point each).
+   Chain rule: a vanished cell becomes a "path". After each wave, any opponent stone
+   that touches a vanished cell AND whose orthogonal neighbours that are (your stones
+   or vanished cells) total 2 or more, disappears in the next wave.
+   Wave k scores k points per vanished stone. Each player places MOVES_EACH times. */
 var ShojinCore = (function(){
-  var SIZE = 4, N = 16, MOVES_EACH = 12, TOTAL = MOVES_EACH * 2;
+  var SIZE = 6, N = 36, MOVES_EACH = 18, TOTAL = MOVES_EACH * 2;
   function xy(idx){ return { x: idx % SIZE, y: Math.floor(idx / SIZE) }; }
   function idxAt(x, y){ if(x < 0 || y < 0 || x >= SIZE || y >= SIZE) return -1; return y * SIZE + x; }
   function emptyBoard(){ var b = []; for(var i = 0; i < N; i++) b.push(null); return b; }
@@ -95,19 +216,37 @@ var ShojinCore = (function(){
     for(var i = 0; i < cand.length; i++) if(cand[i] >= 0) out.push(cand[i]);
     return out;
   }
-  function pointsFor(board, idx, owner){
-    if(idx < 0 || idx >= N || board[idx] !== null) return -1;
-    var nb = neighbors(idx), pts = 0;
-    for(var i = 0; i < nb.length; i++) if(board[nb[i]] === 1 - owner) pts++;
-    return pts;
-  }
-  function place(board, idx, owner){
-    var pts = pointsFor(board, idx, owner);
-    if(pts < 0) return null;
-    var nb2 = board.slice(); nb2[idx] = owner;
-    var ns = neighbors(idx);
-    for(var i = 0; i < ns.length; i++) if(nb2[ns[i]] === 1 - owner) nb2[ns[i]] = null;
-    return { board: nb2, points: pts };
+  /* Resolve a placement. Returns null if the move is illegal, otherwise
+     { board, points, waves } where waves is an array of arrays of cell indices
+     in the order they vanish (waves[0] is wave 1). */
+  function resolve(board, idx, owner){
+    if(idx < 0 || idx >= N || board[idx] !== null) return null;
+    var opp = 1 - owner;
+    var b = board.slice(); b[idx] = owner;
+    var died = {};           // cells where opponent stones vanished during this move
+    var waves = [];
+    var points = 0;
+    var cur = [];
+    var ns = neighbors(idx), i, j;
+    for(i = 0; i < ns.length; i++) if(b[ns[i]] === opp) cur.push(ns[i]);
+    var waveNo = 1;
+    while(cur.length){
+      for(i = 0; i < cur.length; i++){ b[cur[i]] = null; died[cur[i]] = 1; }
+      waves.push(cur.slice());
+      points += cur.length * waveNo;
+      var next = [];
+      for(var x = 0; x < N; x++){
+        if(b[x] !== opp) continue;
+        var nbs = neighbors(x), cnt = 0, touchesPath = false;
+        for(j = 0; j < nbs.length; j++){
+          if(b[nbs[j]] === owner) cnt++;
+          else if(died[nbs[j]]){ cnt++; touchesPath = true; }
+        }
+        if(touchesPath && cnt >= 2) next.push(x);
+      }
+      cur = next; waveNo++;
+    }
+    return { board: b, points: points, waves: waves };
   }
   function isOver(moveCount){ return moveCount >= TOTAL; }
   function winner(scores){
@@ -116,30 +255,31 @@ var ShojinCore = (function(){
     return -1;
   }
   function bestMove(board, owner, rand){
-    var best = [], bestVal = -1e9;
-    for(var i = 0; i < N; i++){
+    var best = [], bestVal = -1e9, i, j;
+    for(i = 0; i < N; i++){
       if(board[i] !== null) continue;
-      var r = place(board, i, owner); if(!r) continue;
+      var r = resolve(board, i, owner); if(!r) continue;
       var oppBest = 0;
-      for(var j = 0; j < N; j++){
+      for(j = 0; j < N; j++){
         if(r.board[j] !== null) continue;
-        var p2 = pointsFor(r.board, j, 1 - owner);
-        if(p2 > oppBest) oppBest = p2;
+        var r2 = resolve(r.board, j, 1 - owner);
+        if(r2 && r2.points > oppBest) oppBest = r2.points;
       }
-      var val = r.points * 10 - oppBest;
+      var chainBonus = r.waves.length > 1 ? (r.waves.length - 1) * 4 : 0;
+      var val = r.points * 10 + chainBonus - oppBest * 6;
       if(val > bestVal){ bestVal = val; best = [{ idx: i, points: r.points }]; }
       else if(val === bestVal){ best.push({ idx: i, points: r.points }); }
     }
     if(!best.length) return null;
-    if(rand() < 0.12){
+    if(rand() < 0.08){
       var all = [];
-      for(var a = 0; a < N; a++) if(board[a] === null) all.push({ idx: a, points: pointsFor(board, a, owner) });
+      for(var a = 0; a < N; a++) if(board[a] === null) all.push({ idx: a, points: (resolve(board, a, owner) || {points:0}).points });
       return all[Math.floor(rand() * all.length)];
     }
     return best[Math.floor(rand() * best.length)];
   }
   return { SIZE: SIZE, N: N, MOVES_EACH: MOVES_EACH, TOTAL: TOTAL, xy: xy, idxAt: idxAt,
-           emptyBoard: emptyBoard, neighbors: neighbors, pointsFor: pointsFor, place: place,
+           emptyBoard: emptyBoard, neighbors: neighbors, resolve: resolve,
            isOver: isOver, winner: winner, bestMove: bestMove };
 })();
 </script>
@@ -153,95 +293,342 @@ var state = null;
 var clients = [], seenIds = {}, roomCode = "", isHost = false, started = false, joinTimer = null;
 var myPid = Math.random().toString(36).slice(2) + "p";
 var pendingRematch = false;
+var animating = false, selectedIdx = null, pendingRemote = null;
 
+/* ---------- sound (WebAudio, synthesized) ---------- */
+var AC = null, muted = false;
+function ac(){
+  if(muted) return null;
+  try{
+    if(!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if(AC.state === "suspended") AC.resume();
+    return AC;
+  }catch(e){ return null; }
+}
+function tone(freq, dur, type, vol, delay, slideTo){
+  var ctx = ac(); if(!ctx) return;
+  var t0 = ctx.currentTime + (delay || 0);
+  var o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type || "sine";
+  o.frequency.setValueAtTime(freq, t0);
+  if(slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol || 0.22, t0 + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ctx.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function sndPlace(){ tone(170, 0.13, "sine", 0.5, 0, 75); tone(340, 0.06, "triangle", 0.18, 0); }
+function sndVanish(count, wave){
+  var base = 480 + wave * 110;
+  for(var i = 0; i < Math.min(count, 5); i++) tone(base + i * 95, 0.11, "triangle", 0.3, i * 0.045, base + i * 95 + 160);
+}
+function sndChain(wave){
+  var base = 520 + wave * 90;
+  tone(base, 0.12, "square", 0.12, 0);
+  tone(base * 1.25, 0.12, "square", 0.12, 0.07);
+  tone(base * 1.5, 0.2, "square", 0.14, 0.14);
+}
+function sndFanfare(){
+  var notes = [523, 659, 784, 1047];
+  for(var i = 0; i < notes.length; i++) tone(notes[i], 0.34, "triangle", 0.3, i * 0.16);
+  tone(1319, 0.6, "triangle", 0.22, 0.68);
+}
+$("soundBtn").addEventListener("click", function(){
+  muted = !muted;
+  this.textContent = muted ? "音：切" : "音：入";
+  this.setAttribute("aria-pressed", muted ? "true" : "false");
+  if(!muted) sndPlace();
+});
+
+/* ---------- particles (canvas overlay) ---------- */
+var fx = $("fx"), fctx = fx.getContext("2d"), particles = [], fxRunning = false;
+function sizeFx(){
+  var b = $("board");
+  fx.width = b.offsetWidth; fx.height = b.offsetHeight;
+}
+function cellCenter(idx){
+  var boardEl = $("board"), cell = boardEl.children[idx];
+  if(!cell) return { x: 0, y: 0 };
+  var br = boardEl.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+  return { x: cr.left - br.left + cr.width / 2, y: cr.top - br.top + cr.height / 2, r: cr.width / 2 };
+}
+function burst(idx, owner, big){
+  var c = cellCenter(idx);
+  var cols = owner === 0 ? ["#ff8a76", "#e2483d", "#f5dc8a"] : ["#a9c4ff", "#3f6fe0", "#f5dc8a"];
+  var n = big ? 26 : 16;
+  for(var i = 0; i < n; i++){
+    var a = Math.random() * Math.PI * 2, sp = 0.6 + Math.random() * (big ? 3.2 : 2.2);
+    particles.push({ x: c.x, y: c.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 0.7,
+                     life: 1, decay: 0.014 + Math.random() * 0.02,
+                     size: 2 + Math.random() * (big ? 5 : 3.5),
+                     col: cols[Math.floor(Math.random() * cols.length)] });
+  }
+  if(!fxRunning){ fxRunning = true; requestAnimationFrame(fxLoop); }
+}
+function fxLoop(){
+  fctx.clearRect(0, 0, fx.width, fx.height);
+  particles = particles.filter(function(p){ return p.life > 0; });
+  for(var i = 0; i < particles.length; i++){
+    var p = particles[i];
+    p.x += p.vx; p.y += p.vy; p.vy += 0.045; p.vx *= 0.985; p.life -= p.decay;
+    fctx.globalAlpha = Math.max(p.life, 0);
+    fctx.fillStyle = p.col;
+    fctx.beginPath(); fctx.arc(p.x, p.y, p.size * Math.max(p.life, 0.2), 0, Math.PI * 2); fctx.fill();
+  }
+  fctx.globalAlpha = 1;
+  if(particles.length){ requestAnimationFrame(fxLoop); }
+  else { fxRunning = false; fctx.clearRect(0, 0, fx.width, fx.height); }
+}
+
+/* ---------- banner / shake ---------- */
+function showBanner(txt, sub){
+  var b = $("banner");
+  $("bannerTxt").textContent = txt;
+  $("bannerSub").textContent = sub || "";
+  b.classList.remove("show"); void b.offsetWidth; b.classList.add("show");
+}
+function shakeBoard(){
+  var w = $("boardWrap");
+  w.classList.remove("shake"); void w.offsetWidth; w.classList.add("shake");
+}
+
+/* ---------- game state / rendering ---------- */
 function newGame(mode, myPlayer, firstPlayer){
   return { mode: mode, myPlayer: myPlayer, board: C.emptyBoard(),
            turnPlayer: firstPlayer, firstPlayer: firstPlayer,
-           scores: [0, 0], moveCount: 0, over: false };
+           scores: [0, 0], shownScores: [0, 0], moveCount: 0, over: false };
 }
-function isMyTurn(){ return state && !state.over && state.turnPlayer === state.myPlayer; }
+function isMyTurn(){ return state && !state.over && !animating && state.turnPlayer === state.myPlayer; }
 function playerLabel(p){
   if(state.mode === "solo") return p === 0 ? "あなた" : "コンピュータ";
   return p === state.myPlayer ? "あなた（" + (p === 0 ? "先手" : "後手") + "）" : "相手（" + (p === 0 ? "先手" : "後手") + "）";
 }
-function render(){
+function shortLabel(p){
+  if(state.mode === "solo") return p === 0 ? "あなた" : "コンピュータ";
+  return p === state.myPlayer ? "あなた" : "相手";
+}
+function movesPlayed(p){
+  var first = state.firstPlayer, second = 1 - first;
+  var firstCount = Math.ceil(state.moveCount / 2), secondCount = Math.floor(state.moveCount / 2);
+  return p === first ? firstCount : secondCount;
+}
+function buildBoard(){
   var boardEl = $("board"); boardEl.innerHTML = "";
   for(var i = 0; i < C.N; i++){
     (function(idx){
-      var c = state.board[idx];
-      var cell = document.createElement(c === null ? "button" : "div");
-      cell.className = "cell" + (c === null ? "" : (" p" + c));
-      if(c === null){
-        cell.type = "button"; cell.textContent = "・";
-        cell.setAttribute("aria-label", "空きマス " + (idx + 1));
-        cell.addEventListener("click", function(){
-          if(!isMyTurn()){ setStatus("相手の番です。待ってください。"); return; }
-          submitMove(idx);
-        });
-      } else {
-        cell.textContent = "●";
-        cell.setAttribute("aria-label", (c === 0 ? "先手" : "後手") + "の石");
-      }
+      var cell = document.createElement("button");
+      cell.type = "button"; cell.className = "cell empty"; cell.dataset.idx = idx;
+      cell.setAttribute("role", "gridcell");
+      cell.setAttribute("aria-label", "マス " + (idx + 1));
       boardEl.appendChild(cell);
     })(i);
   }
-  $("pts0").textContent = state.scores[0]; $("pts1").textContent = state.scores[1];
+  sizeFx();
+}
+function render(){
+  var boardEl = $("board");
+  for(var i = 0; i < C.N; i++){
+    var cell = boardEl.children[i], v = state.board[i];
+    cell.className = "cell" + (v === null ? " empty" : "") + (selectedIdx === i ? " sel" : "");
+    cell.innerHTML = "";
+    if(v !== null){
+      var st = document.createElement("div");
+      st.className = "stone p" + v;
+      cell.appendChild(st);
+      cell.setAttribute("aria-label", (v === 0 ? "先手" : "後手") + "の石");
+    } else {
+      cell.setAttribute("aria-label", "空きマス " + (i + 1));
+    }
+  }
+  $("pts0").textContent = state.shownScores[0];
+  $("pts1").textContent = state.shownScores[1];
   $("name0").textContent = playerLabel(0); $("name1").textContent = playerLabel(1);
   $("score0").className = "score" + (!state.over && state.turnPlayer === 0 ? " turn" : "");
   $("score1").className = "score" + (!state.over && state.turnPlayer === 1 ? " turn" : "");
-  var played0 = Math.ceil(state.moveCount / 2), played1 = Math.floor(state.moveCount / 2);
-  if(state.firstPlayer === 1){ var t = played0; played0 = played1; played1 = t; }
-  $("remain").textContent = "残りの手数：先手 " + (C.MOVES_EACH - played0) + " 回 ／ 後手 " + (C.MOVES_EACH - played1) + " 回";
+  $("remain").textContent = "残り手数：先手 " + (C.MOVES_EACH - movesPlayed(0)) + " 回 ／ 後手 " + (C.MOVES_EACH - movesPlayed(1)) + " 回（全" + C.TOTAL + "手）";
+  if(state.over) $("turnLabel").textContent = "対局は終わりました。";
+  else $("turnLabel").textContent = (state.turnPlayer === state.myPlayer || state.mode === "solo" && state.turnPlayer === 0)
+    ? shortLabel(state.turnPlayer) + "の番です" : "相手の番です";
+  if(state.mode === "solo") $("turnLabel").textContent = state.over ? "対局は終わりました。" : (state.turnPlayer === 0 ? "あなたの番です" : "コンピュータの番です");
+  sizeFx();
 }
 function setStatus(t){ $("status").textContent = t; }
+function animateScore(player, from, to){
+  var el = $("pts" + player), start = null, dur = 550;
+  function step(ts){
+    if(!start) start = ts;
+    var k = Math.min((ts - start) / dur, 1);
+    var v = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+    state.shownScores[player] = v; el.textContent = v;
+    if(k < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+/* ---------- placement preview ---------- */
+function clearPreview(){
+  selectedIdx = null;
+  var boardEl = $("board");
+  for(var i = 0; i < C.N; i++){
+    var st = boardEl.children[i].querySelector(".stone");
+    if(st) st.classList.remove("will");
+    boardEl.children[i].classList.remove("sel");
+  }
+  $("previewBar").style.display = "none";
+}
+function showPreview(idx){
+  clearPreview();
+  selectedIdx = idx;
+  var boardEl = $("board");
+  boardEl.children[idx].classList.add("sel");
+  var r = C.resolve(state.board, idx, state.myPlayer);
+  var totalStones = 0, w;
+  if(r){
+    for(w = 0; w < r.waves.length; w++){
+      totalStones += r.waves[w].length;
+      for(var j = 0; j < r.waves[w].length; j++){
+        var st = boardEl.children[r.waves[w][j]].querySelector(".stone");
+        if(st){ st.classList.add("will"); st.style.animationDelay = (w * 0.13) + "s"; }
+      }
+    }
+  }
+  var txt;
+  if(!r || totalStones === 0) txt = "このマスでは石は消えません（0点）。";
+  else txt = "このマス：相手の石が " + totalStones + " 個消えて " + r.points + " 点" +
+             (r.waves.length > 1 ? "（" + r.waves.length + " 連鎖！）" : "") + "。";
+  $("previewText").textContent = txt;
+  $("previewBar").style.display = "block";
+}
+$("board").addEventListener("click", function(ev){
+  var cell = ev.target.closest ? ev.target.closest(".cell") : null;
+  if(!cell || !state) return;
+  var idx = parseInt(cell.dataset.idx, 10);
+  if(state.over || animating) return;
+  if(state.board[idx] !== null) return;
+  if(!isMyTurn()){ setStatus("相手の番です。待ってください。"); return; }
+  if(selectedIdx === idx){ confirmPlace(); return; }
+  showPreview(idx);
+});
+$("board").addEventListener("pointerover", function(ev){
+  if(ev.pointerType !== "mouse" || !state || state.over || animating) return;
+  var cell = ev.target.closest ? ev.target.closest(".cell") : null;
+  if(!cell) return;
+  var idx = parseInt(cell.dataset.idx, 10);
+  if(state.board[idx] !== null || !isMyTurn() || selectedIdx === idx) return;
+  showPreview(idx);
+});
+$("placeBtn").addEventListener("click", function(){ if(selectedIdx !== null) confirmPlace(); });
+$("cancelPreviewBtn").addEventListener("click", function(){ clearPreview(); });
+function confirmPlace(){
+  var idx = selectedIdx;
+  clearPreview();
+  if(idx === null || !isMyTurn()) return;
+  if(state.mode === "net") sendMsg({ k: "move", turn: state.moveCount, idx: idx });
+  doMove(idx, state.myPlayer);
+}
+
+/* ---------- move execution with animation ---------- */
+function doMove(idx, owner){
+  var r = C.resolve(state.board, idx, owner);
+  if(!r) return false;
+  var prevScore = state.scores[owner];
+  state.board = r.board;
+  state.scores[owner] += r.points;
+  state.moveCount++;
+  state.turnPlayer = 1 - state.turnPlayer;
+  animateMove(idx, owner, r, prevScore, function(){ afterMove(owner, r); });
+  return true;
+}
+function animateMove(idx, owner, r, prevScore, done){
+  animating = true;
+  clearPreview();
+  var boardEl = $("board");
+  /* show the placed stone */
+  var cell = boardEl.children[idx];
+  cell.className = "cell"; cell.innerHTML = "";
+  var st = document.createElement("div");
+  st.className = "stone p" + owner + " pop";
+  cell.appendChild(st);
+  sndPlace();
+  var waveIdx = 0;
+  function runWave(){
+    if(waveIdx >= r.waves.length){ finishAnim(); return; }
+    var cells = r.waves[waveIdx], k = waveIdx + 1, i;
+    for(i = 0; i < cells.length; i++){
+      var s = boardEl.children[cells[i]].querySelector(".stone");
+      if(s) s.classList.add("dying");
+      burst(cells[i], 1 - owner, k >= 2);
+    }
+    sndVanish(cells.length, k);
+    if(k >= 2){ sndChain(k); showBanner(k + " 連鎖！", "×" + k + " の点で " + (cells.length * k) + " 点"); shakeBoard(); }
+    waveIdx++;
+    setTimeout(runWave, 470);
+  }
+  function finishAnim(){
+    animateScore(owner, prevScore, state.scores[owner]);
+    setTimeout(function(){ animating = false; done(); }, 120);
+  }
+  if(r.waves.length) setTimeout(runWave, 300);
+  else setTimeout(finishAnim, 260);
+}
+function afterMove(owner, r){
+  render();
+  var who = shortLabel(owner);
+  if(r.points > 0){
+    var total = 0, w; for(w = 0; w < r.waves.length; w++) total += r.waves[w].length;
+    setStatus(who + "の手で相手の石が " + total + " 個消え、" + r.points + " 点入りました" +
+              (r.waves.length > 1 ? "（" + r.waves.length + "連鎖）" : "") + "。");
+  } else {
+    setStatus(who + "は石を置きました（消えた石なし）。");
+  }
+  if(C.isOver(state.moveCount)){ finishGame(); return; }
+  if(pendingRemote){
+    var pr = pendingRemote; pendingRemote = null;
+    if(pr.turn === state.moveCount) doMove(pr.idx, 1 - state.myPlayer);
+    return;
+  }
+  if(state.mode === "solo" && state.turnPlayer === 1 && !state.over){
+    setStatus($("status").textContent + " コンピュータの番です。");
+    setTimeout(aiTurn, 600);
+  } else if(state.mode === "net" && state.turnPlayer !== state.myPlayer){
+    setStatus($("status").textContent + " 相手の番です。");
+  } else {
+    setStatus($("status").textContent + " あなたの番です。マスを押すと予告が出ます。");
+  }
+}
 function startGame(mode, myPlayer, firstPlayer){
   state = newGame(mode, myPlayer, firstPlayer); pendingRematch = false;
+  selectedIdx = null; animating = false; pendingRemote = null;
   $("lobby").style.display = "none"; $("game").style.display = "block";
   $("rematchBtn").style.display = "none";
-  render();
-  if(mode === "solo" && firstPlayer !== 0){ setStatus("コンピュータが先手です。"); setTimeout(aiTurn, 500); }
-  else if(isMyTurn()) setStatus("あなたの番です。空きマスを押して石を置いてください。");
+  buildBoard(); render();
+  if(mode === "solo" && firstPlayer !== 0){ setStatus("コンピュータが先手です。"); setTimeout(aiTurn, 600); }
+  else if(isMyTurn() || (mode === "solo" && firstPlayer === 0)) setStatus("あなたの番です。空きマスを押すと、消える石が光って予告されます。");
   else setStatus("相手の番です。待ってください。");
 }
 function finishGame(){
   state.over = true; render();
   var w = C.winner(state.scores);
   var text;
-  if(w < 0) text = "24手が終わりました。引き分けです（" + state.scores[0] + " 対 " + state.scores[1] + "）。盤に残った石は点になりません。消した数だけが残ります。";
-  else if(state.mode === "solo") text = "24手が終わりました。" + (w === 0 ? "あなたの勝ちです" : "コンピュータの勝ちです") + "（" + state.scores[0] + " 対 " + state.scores[1] + "）。";
-  else text = "24手が終わりました。" + (w === state.myPlayer ? "あなたの勝ちです" : "相手の勝ちです") + "（" + state.scores[0] + " 対 " + state.scores[1] + "）。";
+  if(w < 0) text = C.TOTAL + "手が終わりました。引き分けです（" + state.scores[0] + " 対 " + state.scores[1] + "）。盤に残った石は点になりません。消した点だけが残ります。";
+  else if(state.mode === "solo") text = C.TOTAL + "手が終わりました。" + (w === 0 ? "あなたの勝ちです" : "コンピュータの勝ちです") + "（" + state.scores[0] + " 対 " + state.scores[1] + "）。";
+  else text = C.TOTAL + "手が終わりました。" + (w === state.myPlayer ? "あなたの勝ちです" : "相手の勝ちです") + "（" + state.scores[0] + " 対 " + state.scores[1] + "）。";
   setStatus(text);
+  showBanner(w < 0 ? "引き分け" : (state.mode === "solo" ? (w === 0 ? "あなたの勝ち" : "コンピュータの勝ち") : (w === state.myPlayer ? "あなたの勝ち" : "相手の勝ち")),
+             state.scores[0] + " 対 " + state.scores[1]);
+  sndFanfare();
   $("rematchBtn").style.display = "inline-block";
   if(state.mode === "solo") $("rematchBtn").textContent = "もう一度（先攻・後攻を交代）";
 }
-function applyMove(idx, owner){
-  var r = C.place(state.board, idx, owner);
-  if(!r) return false;
-  state.board = r.board;
-  state.scores[owner] += r.points;
-  state.moveCount++;
-  state.turnPlayer = 1 - state.turnPlayer;
-  render();
-  if(r.points > 0) setStatus((state.mode === "solo" ? (owner === 0 ? "あなた" : "コンピュータ") : (owner === state.myPlayer ? "あなた" : "相手")) + "の石で相手の石が " + r.points + " 個消えました。" + r.points + "点です。");
-  if(C.isOver(state.moveCount)){ finishGame(); return true; }
-  return true;
-}
-function submitMove(idx){
-  if(!state || !isMyTurn()) return;
-  var turn = state.moveCount, owner = state.myPlayer;
-  if(state.mode === "net") sendMsg({ k: "move", turn: turn, idx: idx });
-  applyMove(idx, owner);
-  if(state.over) return;
-  if(state.mode === "solo"){ if(state.scores[1] >= 0) setStatus(($("status").textContent ? $("status").textContent + " " : "") + "コンピュータの番です。"); setTimeout(aiTurn, 650); }
-  else setStatus(($("status").textContent ? $("status").textContent + " " : "") + "相手の番です。待ってください。");
-}
 function aiTurn(){
-  if(!state || state.over || state.mode !== "solo") return;
+  if(!state || state.over || state.mode !== "solo" || animating) return;
   var mv = C.bestMove(state.board, 1, Math.random);
   if(!mv){ finishGame(); return; }
-  applyMove(mv.idx, 1);
-  if(!state.over) setStatus(($("status").textContent ? $("status").textContent + " " : "") + "あなたの番です。空きマスを押してください。");
+  doMove(mv.idx, 1);
 }
+
+/* ---------- network (MQTT over WSS, multiple brokers + dedup) ---------- */
 function topic(){ return "shimazu/shojin-kieru/v1/" + roomCode; }
 function sendMsg(obj){
   obj.id = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -273,7 +660,10 @@ function onNetMessage(text){
     started = true; if(joinTimer) clearInterval(joinTimer);
     startGame("net", 1, 0);
   } else if(msg.k === "move" && state && state.mode === "net" && !state.over){
-    if(msg.turn === state.moveCount){ applyMove(msg.idx, 1 - state.myPlayer); if(!state.over) setStatus("あなたの番です。空きマスを押してください。"); }
+    if(msg.turn === state.moveCount){
+      if(animating){ pendingRemote = { turn: msg.turn, idx: msg.idx }; }
+      else doMove(msg.idx, 1 - state.myPlayer);
+    }
   } else if(msg.k === "rematch"){
     $("rematchBtn").style.display = "inline-block"; $("rematchBtn").textContent = "交代してもう一度（相手から提案）";
     pendingRematch = true;
@@ -288,11 +678,13 @@ function makeRoomCode(){
   return out;
 }
 function createRoom(){
+  ac();
   roomCode = makeRoomCode(); isHost = true; started = false; state = null;
   $("netStatus").textContent = "部屋 " + roomCode + " を作りました。相手にこの4文字を伝えてください。相手が入ると始まります。";
   connectNet(function(){ $("netStatus").textContent = "部屋 " + roomCode + " で待っています。相手が入ると始まります。"; });
 }
 function joinRoom(){
+  ac();
   var code = $("roomInput").value.trim().toUpperCase();
   if(code.length !== 4){ $("netStatus").textContent = "4文字の部屋コードを入れてください。"; return; }
   roomCode = code; isHost = false; started = false; state = null;
@@ -306,8 +698,9 @@ function joinRoom(){
 }
 $("createBtn").addEventListener("click", createRoom);
 $("joinBtn").addEventListener("click", joinRoom);
-$("soloBtn").addEventListener("click", function(){ startGame("solo", 0, 0); });
+$("soloBtn").addEventListener("click", function(){ ac(); startGame("solo", 0, 0); });
 $("rematchBtn").addEventListener("click", function(){
+  if(!state) return;
   if(state.mode === "solo"){
     var nf = 1 - state.firstPlayer;
     startGame("solo", 0, nf);
@@ -320,6 +713,7 @@ $("rematchBtn").addEventListener("click", function(){
   else { sendMsg({ k: "rematch" }); this.textContent = "提案しました。相手の返事を待っています"; }
 });
 $("quitBtn").addEventListener("click", function(){ location.reload(); });
+window.addEventListener("resize", function(){ if(state) sizeFx(); });
 </script>
 </body>
 </html>
